@@ -46,3 +46,38 @@ html, body {
   background: #171b29; color: #fff; cursor: pointer;
 }
 #btnGuide:active { transform: scale(.97); }
+
+#btnSound {
+  position: fixed; left: 14px; bottom: 14px; z-index: 8;
+  appearance: none; border: 1px solid #ffffff33; border-radius: 999px;
+  padding: 10px 18px; font-size: 13px; font-weight: 700;
+  background: #171b29; color: #fff; cursor: pointer;
+}
+#btnSound.off { color: #ff9a9a; border-color: #ff6b6b66; }
+
+#start {
+  position: fixed; inset: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 40%, #1b1636 0%, #070810 70%);
+  padding: 24px;
+}
+#start.hidden { display: none; }
+.start-card { max-width: 420px; width: 100%; text-align: center; }
+.start-logo {
+  font-size: clamp(30px, 9vw, 54px); font-weight: 900; letter-spacing: .18em;
+  color: #d9c8ff;
+  text-shadow: 0 0 30px #9a6bffaa, 0 0 80px #5a2bff66;
+}
+.start-sub {
+  margin-top: 6px; font-size: 13px; letter-spacing: .28em; text-transform: uppercase;
+  color: #9fb4e0;
+}
+#btnStart {
+  margin-top: 34px; appearance: none; cursor: pointer;
+  border: 1px solid #b9a3ff88; border-radius: 999px;
+  padding: 16px 34px; font-size: 17px; font-weight: 800; color: #fff;
+  background: linear-gradient(180deg, #6b3bff, #3f1bb3);
+  box-shadow: 0 0 34px #6b3bff88;
+}
+#btnStart:active { transform: scale(.97); }
+.start-note { margin-top: 22px; font-size: 12.5px; line-height: 1.6; color: #aab3c8; }
