@@ -3,6 +3,8 @@ import { FilesetResolver, HandLandmarker } from './lib/vision_bundle.mjs';
 import { classifyHands, classifyHand, LABELS } from './gestures.js';
 import { JJKEffects } from './effects.js';
 import { simHands } from './sim.js';
+import { JJKSound } from './sound.js';
+import { applyHandTints } from './handfx.js';
 
 const params = new URLSearchParams(location.search);
 const SIM = params.has('sim');       // synthetic hands, no camera (tests / demo)
@@ -18,6 +20,8 @@ let W = 0, H = 0, DPR = 1;
 let landmarker = null;
 let ready = false;
 const engine = new JJKEffects();
+const sound = new JJKSound();
+let prevPurpleReleased = false;
 let gesture = null, candidate = null, candidateCount = 0;
 let lastBannerGesture = null, bannerUntil = 0;
 let lastFrame = performance.now();
@@ -45,6 +49,17 @@ function setBanner(g) {
   burstEl.classList.add('show');
   lastBannerGesture = g;
   bannerUntil = performance.now() + (g === 'domain' ? 5200 : 2300);
+}
+
+// A new technique starts: show the name and play its sound.
+function onGestureChange(g) {
+  if (!g) return;
+  setBanner(g);
+  if (g === 'blue') sound.blue();
+  else if (g === 'red') sound.red();
+  else if (g === 'infinity') sound.infinity();
+  else if (g === 'domain') sound.domain();
+  else if (g === 'purple') sound.purpleCharge();
 }
 
 // ---- sim helpers ----
@@ -105,7 +120,7 @@ function setStableGesture(g) {
   else { candidate = g; candidateCount = 1; }
   if (candidateCount >= 2 && g !== gesture) {
     gesture = g;
-    if (g) setBanner(g);
+    if (g) onGestureChange(g);
   }
 }
 
@@ -126,7 +141,7 @@ function loop(now) {
     simDraw(t);
     hands = simDisplayHands(t);
     const g = classifyHands(hands.map((h) => ({ lm: h.lm, label: h.label })));
-    if (g !== gesture) { gesture = g; if (g) setBanner(g); }
+    if (g !== gesture) { gesture = g; if (g) onGestureChange(g); }
   } else if (video.readyState >= 2) {
     const map = drawCameraMirrored();
     if (map && landmarker && video.currentTime !== lastVideoTime) {
@@ -154,9 +169,15 @@ function loop(now) {
     const a = engine.shake * 10 * DPR;
     ctx.translate((Math.random() - 0.5) * a, (Math.random() - 0.5) * a);
   }
+  // colour the real hand in the camera image (blue fist, red index, ...)
+  applyHandTints(engine, ctx, gesture, hands, Math.min(W, H) / 540, dt);
   engine.frame(ctx, W, H, dt, gesture, hands, simStart);
   ctx.restore();
   ctx.globalCompositeOperation = 'source-over';
+  // Hollow Purple blast: the moment the charge releases
+  const purpleReleased = !!(engine.purple && engine.purple.released);
+  if (purpleReleased && !prevPurpleReleased) sound.purpleBlast();
+  prevPurpleReleased = purpleReleased;
   updateUI(now, hands.length);
 }
 
@@ -175,14 +196,7 @@ document.getElementById('btnGuide').addEventListener('click', () => {
   else guideEl.classList.add('hidden');
 });
 
-async function start() {
-  requestAnimationFrame(loop);
-  if (SIM) {
-    ready = true;
-    window.__ready = true;
-    showGuide(6000);
-    return;
-  }
+async function startCamera() {
   try {
     statusEl.textContent = 'Kamera wird angefragt …';
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -217,13 +231,42 @@ async function start() {
   }
 }
 
+// Sound on/off button
+const soundBtn = document.getElementById('btnSound');
+soundBtn.addEventListener('click', () => {
+  const nowMuted = !sound.muted;
+  sound.unlock();
+  sound.setMuted(nowMuted);
+  soundBtn.textContent = nowMuted ? 'Ton: aus' : 'Ton: an';
+  soundBtn.classList.toggle('off', nowMuted);
+});
+
+// Start overlay: one tap unlocks audio and asks for the camera.
+function begin() {
+  sound.unlock();
+  document.getElementById('start').classList.add('hidden');
+  requestAnimationFrame(loop);
+  if (SIM) {
+    ready = true;
+    window.__ready = true;
+    showGuide(6000);
+    return;
+  }
+  startCamera();
+}
+document.getElementById('btnStart').addEventListener('click', begin);
+
 // test hooks
 window.__jjk = () => ({
   ready, gesture, hands: 0, sim: SIM,
   t: SIM ? (performance.now() - simStart) / 1000 : 0,
   particles: engine.rings.length + engine.sparks.length,
+  soundTriggers: sound.triggers,
+  audio: !!sound.ctx,
+  audioState: sound.ctx ? sound.ctx.state : 'none',
+  tints: engine.tints,
 });
-window.__JJK = { classifyHands, classifyHand, LABELS, engine };
+window.__JJK = { classifyHands, classifyHand, LABELS, engine, sound };
 // test hook: jump to a time in the sim timeline
 window.__setSimT = (t) => { simStart = performance.now() - t * 1000; };
-start();
+if (SIM) begin();
